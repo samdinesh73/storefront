@@ -187,18 +187,18 @@ export default function ProductDetailPage() {
   const combinedMatch =
     variationGroups.length > 1
       ? activeVariants.find((v) => {
-          if (!v.attributes) return false;
-          return variationGroups.every((g) => {
-            const chosenOpt = g.options.find(
-              (o) => o.variant.id === selectedVariantByGroup[g.key]?.id
-            );
-            return (
-              chosenOpt &&
-              String(v.attributes?.[g.key] ?? '').toLowerCase() ===
-                chosenOpt.value.toLowerCase()
-            );
-          });
-        })
+        if (!v.attributes) return false;
+        return variationGroups.every((g) => {
+          const chosenOpt = g.options.find(
+            (o) => o.variant.id === selectedVariantByGroup[g.key]?.id
+          );
+          return (
+            chosenOpt &&
+            String(v.attributes?.[g.key] ?? '').toLowerCase() ===
+            chosenOpt.value.toLowerCase()
+          );
+        });
+      })
       : undefined;
 
   const primaryGroupKey =
@@ -222,13 +222,13 @@ export default function ProductDetailPage() {
   const getVariantImages = (v?: ProductVariant | null): string[] =>
     v
       ? Array.from(
-          new Set(
-            [
-              v.imageUrl,
-              ...(Array.isArray(v.gallery) ? v.gallery : []),
-            ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
-          )
+        new Set(
+          [
+            v.imageUrl,
+            ...(Array.isArray(v.gallery) ? v.gallery : []),
+          ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
         )
+      )
       : [];
 
   // Check active group's variant images first; if none, preserve images from any other selected group (e.g. Color)
@@ -312,11 +312,10 @@ export default function ProductDetailPage() {
                       key={`${url}-${idx}`}
                       type="button"
                       onClick={() => setActiveImage(url)}
-                      className={`w-16 h-20 md:w-20 md:h-24 shrink-0 border bg-brand-50 overflow-hidden transition ${
-                        selected
+                      className={`w-16 h-20 md:w-20 md:h-24 shrink-0 border bg-brand-50 overflow-hidden transition ${selected
                           ? 'border-brand-600 ring-1 ring-brand-600'
                           : 'border-ink-100 opacity-75 hover:opacity-100'
-                      }`}
+                        }`}
                     >
                       <img
                         src={resolveImageUrl(url)}
@@ -497,22 +496,21 @@ export default function ProductDetailPage() {
                                   setActiveImage(clickedImgs[0]);
                                 }
                               }}
-                              className={`border px-3.5 py-2 text-xs transition ${
-                                isSelected
+                              className={`border px-3.5 py-2 text-xs transition ${isSelected
                                   ? 'border-brand-600 bg-brand-600 text-white font-semibold'
                                   : out
-                                  ? 'border-ink-100 bg-brand-50 text-ink-300 line-through'
-                                  : 'border-ink-100 bg-white text-ink-900 hover:border-brand-600'
-                              }`}
+                                    ? 'border-ink-100 bg-brand-50 text-ink-300 line-through'
+                                    : 'border-ink-100 bg-white text-ink-900 hover:border-brand-600'
+                                }`}
                             >
                               <span>{opt.value}</span>
-                              <span
+                              {/* <span
                                 className={`ml-1.5 text-[11px] ${
                                   isSelected ? 'text-brand-100' : 'text-ink-500'
                                 }`}
                               >
                                 {formatMoney(opt.variant.price, settings.currencySymbol)}
-                              </span>
+                              </span> */}
                             </button>
                           );
                         })}
@@ -603,11 +601,10 @@ export default function ProductDetailPage() {
               <button
                 type="button"
                 onClick={() => toggleWishlist(product.id)}
-                className={`w-full inline-flex items-center justify-center gap-2 border px-5 py-3 text-xs font-semibold uppercase tracking-[0.18em] transition ${
-                  isSaved
+                className={`w-full inline-flex items-center justify-center gap-2 border px-5 py-3 text-xs font-semibold uppercase tracking-[0.18em] transition ${isSaved
                     ? 'border-brand-600 bg-brand-50 text-brand-600'
                     : 'border-ink-900 bg-white text-ink-900 hover:bg-brand-50'
-                }`}
+                  }`}
               >
                 <Heart className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
                 {isSaved ? 'Saved in Wishlist' : 'Save to Wishlist'}
@@ -626,9 +623,8 @@ export default function ProductDetailPage() {
                 >
                   <span>Product Details</span>
                   <ChevronDown
-                    className={`h-4 w-4 text-ink-500 transition-transform ${
-                      openAccordion === 'details' ? 'rotate-180' : ''
-                    }`}
+                    className={`h-4 w-4 text-ink-500 transition-transform ${openAccordion === 'details' ? 'rotate-180' : ''
+                      }`}
                   />
                 </button>
                 {openAccordion === 'details' && (
@@ -656,9 +652,8 @@ export default function ProductDetailPage() {
                     Delivery &amp; Shipping
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 text-ink-500 transition-transform ${
-                      openAccordion === 'shipping' ? 'rotate-180' : ''
-                    }`}
+                    className={`h-4 w-4 text-ink-500 transition-transform ${openAccordion === 'shipping' ? 'rotate-180' : ''
+                      }`}
                   />
                 </button>
                 {openAccordion === 'shipping' && (
@@ -693,9 +688,8 @@ export default function ProductDetailPage() {
                     Returns &amp; Warranty
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 text-ink-500 transition-transform ${
-                      openAccordion === 'returns' ? 'rotate-180' : ''
-                    }`}
+                    className={`h-4 w-4 text-ink-500 transition-transform ${openAccordion === 'returns' ? 'rotate-180' : ''
+                      }`}
                   />
                 </button>
                 {openAccordion === 'returns' && (
@@ -772,11 +766,10 @@ export default function ProductDetailPage() {
                         className="p-0.5"
                       >
                         <Star
-                          className={`h-5 w-5 ${
-                            star <= rating
+                          className={`h-5 w-5 ${star <= rating
                               ? 'fill-brand-600 text-brand-600'
                               : 'text-ink-300'
-                          }`}
+                            }`}
                         />
                       </button>
                     ))}
