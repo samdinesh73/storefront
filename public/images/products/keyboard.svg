@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="600" y2="600" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#eef1f0"/>
+      <stop offset="100%" stop-color="#d7dedc"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg3)"/>
+  <rect x="110" y="215" width="380" height="185" rx="22" fill="#232826"/>
+  <rect x="128" y="233" width="344" height="149" rx="12" fill="#343b38"/>
+  <g fill="#e9edea">
+    <rect x="142" y="246" width="28" height="24" rx="5" fill="#708762"/>
+    <rect x="176" y="246" width="26" height="24" rx="5"/>
+    <rect x="208" y="246" width="26" height="24" rx="5"/>
+    <rect x="240" y="246" width="26" height="24" rx="5"/>
+    <rect x="272" y="246" width="26" height="24" rx="5"/>
+    <rect x="304" y="246" width="26" height="24" rx="5"/>
+    <rect x="336" y="246" width="26" height="24" rx="5"/>
+    <rect x="368" y="246" width="26" height="24" rx="5"/>
+    <rect x="400" y="246" width="58" height="24" rx="5" fill="#525a56"/>
+    <rect x="142" y="278" width="40" height="24" rx="5" fill="#525a56"/>
+    <rect x="188" y="278" width="26" height="24" rx="5"/>
+    <rect x="220" y="278" width="26" height="24" rx="5"/>
+    <rect x="252" y="278" width="26" height="24" rx="5"/>
+    <rect x="284" y="278" width="26" height="24" rx="5"/>
+    <rect x="316" y="278" width="26" height="24" rx="5"/>
+    <rect x="348" y="278" width="26" height="24" rx="5"/>
+    <rect x="380" y="278" width="26" height="24" rx="5"/>
+    <rect x="412" y="278" width="46" height="24" rx="5" fill="#525a56"/>
+    <rect x="142" y="310" width="52" height="24" rx="5" fill="#525a56"/>
+    <rect x="200" y="310" width="26" height="24" rx="5"/>
+    <rect x="232" y="310" width="26" height="24" rx="5"/>
+    <rect x="264" y="310" width="26" height="24" rx="5"/>
+    <rect x="296" y="310" width="26" height="24" rx="5"/>
+    <rect x="328" y="310" width="26" height="24" rx="5"/>
+    <rect x="360" y="310" width="26" height="24" rx="5"/>
+    <rect x="392" y="310" width="66" height="24" rx="5" fill="#b47855"/>
+    <rect x="142" y="342" width="38" height="24" rx="5" fill="#525a56"/>
+    <rect x="186" y="342" width="38" height="24" rx="5" fill="#525a56"/>
+    <rect x="230" y="342" width="136" height="24" rx="5"/>
+    <rect x="372" y="342" width="40" height="24" rx="5" fill="#525a56"/>
+    <rect x="418" y="342" width="40" height="24" rx="5" fill="#525a56"/>
+  </g>
+</svg>
