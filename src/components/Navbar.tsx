@@ -16,6 +16,7 @@ import {
 import { useStore } from '@/context/StoreContext';
 import { apiRequest, resolveImageUrl } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
+import { formatCartLineOptions, getCartLineKey } from '@/lib/variants';
 import { Category, Product } from '@/types';
 
 const megaMenuColumns = [
@@ -559,9 +560,11 @@ export function Navbar() {
                   ) : (
                     <>
                       <div className="divide-y divide-ink-100 max-h-72 overflow-y-auto">
-                        {(bagExpanded ? cart : cart.slice(0, 3)).map((item) => (
+                        {(bagExpanded ? cart : cart.slice(0, 3)).map((item) => {
+                          const optionText = formatCartLineOptions(item, ' • ');
+                          return (
                           <Link
-                            key={`${item.productId}-${item.variantId ?? 'default'}`}
+                            key={`${item.productId}-${getCartLineKey(item)}`}
                             href={`/products/${item.product.slug}`}
                             onClick={() => setBagOpen(false)}
                             className="flex items-center gap-3 px-4 py-3 hover:bg-brand-50/60 transition"
@@ -575,9 +578,9 @@ export function Navbar() {
                               <p className="text-xs font-semibold text-ink-900 truncate">
                                 {item.product.name}
                               </p>
-                              {item.variant && (
+                              {optionText && (
                                 <p className="text-[11px] text-brand-600 truncate">
-                                  {item.variant.name}
+                                  {optionText}
                                 </p>
                               )}
                               <p className="text-[11px] text-ink-500 mt-0.5">
@@ -591,7 +594,8 @@ export function Navbar() {
                               )}
                             </span>
                           </Link>
-                        ))}
+                          );
+                        })}
                       </div>
 
                       {cart.length > 3 && (

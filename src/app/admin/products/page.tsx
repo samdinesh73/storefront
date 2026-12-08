@@ -1,8 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Edit3, ImagePlus, Layers, Plus, Search, Star, Trash2, Upload, X } from 'lucide-react';
-import { apiRequest, resolveImageUrl } from '@/lib/api';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Download,
+  Edit3,
+  FileSpreadsheet,
+  ImagePlus,
+  Layers,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { apiRequest, getStoredToken, resolveImageUrl } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { Category, Product, VariationAttribute } from '@/types';
 import { useStore } from '@/context/StoreContext';
@@ -68,6 +80,22 @@ export default function AdminProductsPage() {
   const [selectedPresetAttr, setSelectedPresetAttr] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [lastClickedId, setLastClickedId] = useState<number | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  // CSV Import modal
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
+  const [csvResult, setCsvResult] = useState<{
+    importedCount: number;
+    createdCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    errors: string[];
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -82,6 +110,9 @@ export default function AdminProductsPage() {
         apiRequest<{ attributes: VariationAttribute[] }>('/admin/variations/attributes'),
       ]);
       setProducts(prodRes.products);
+      setSelectedIds((prev) =>
+        prev.filter((id) => prodRes.products.some((p) => p.id === id))
+      );
       setCategories(catRes.categories);
       setVariationAttributes(attrRes.attributes);
     } catch (err) {
@@ -339,6 +370,166 @@ export default function AdminProductsPage() {
     }
   };
 
+  const handleDownloadSampleCsv = async () => {
+    try {
+      const sample = [
+        'name,sku,category,price,compareAtPrice,stock,brand,imageUrl,gallery,description,isFeatured,isActive,variants',
+        '"Organic Garlic Roasted Cashews","SNK-501","Snacks & Pantry",349,399,45,"Harvest Co","/images/products/tumbler.svg","/images/products/tumbler.svg","Slow-roasted whole cashews seasoned with toasted garlic and sea salt.",true,true,"Weight:100g:SNK-501-100G:199:20|Weight:250g:SNK-501-250G:349:25"',
+        '"Minimalist Ceramic Pour-Over Set","KIT-409","Kitchen & Living",1299,1499,18,"Morningside","/images/products/kettle.svg","/images/products/kettle.svg|/images/products/tumbler.svg","Hand-glazed stoneware dripper paired with matching double-wall server.",false,true,""',
+      ].join('\n');
+      const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'sample-products-import.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify('Downloaded sample-products-import.csv');
+    } catch {
+      notify('Could not generate sample CSV', 'error');
+    }
+  };
+
+  const handleExportCsv = async (onlySelected = false) => {
+    try {
+      const qs = new URLSearchParams();
+      if (onlySelected && selectedIds.length > 0) {
+        qs.set('ids', selectedIds.join(','));
+      } else {
+        if (search.trim()) qs.set('search', search.trim());
+        if (categoryFilter) qs.set('categoryId', categoryFilter);
+      }
+
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000/api';
+      const token = getStoredToken();
+      const response = await fetch(`${apiUrl}/admin/products/export-csv?${qs.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to export products CSV');
+      }
+
+      const csvText = await response.text();
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `products-export-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      const exportedCount = onlySelected ? selectedIds.length : products.length;
+      notify(`Exported ${exportedCount} product(s) to CSV`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Export failed', 'error');
+    }
+  };
+
+  const allSelected = products.length > 0 && selectedIds.length === products.length;
+  const someSelected = selectedIds.length > 0 && selectedIds.length < products.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
+  const toggleSelectAll = () => {
+    setLastClickedId(null);
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(products.map((p) => p.id));
+    }
+  };
+
+  const toggleSelectOne = (id: number, shiftKey: boolean) => {
+    if (shiftKey && lastClickedId !== null) {
+      const startIdx = products.findIndex((p) => p.id === lastClickedId);
+      const endIdx = products.findIndex((p) => p.id === id);
+      if (startIdx !== -1 && endIdx !== -1) {
+        const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+        const rangeIds = products.slice(from, to + 1).map((p) => p.id);
+        setSelectedIds((prev) => Array.from(new Set([...prev, ...rangeIds])));
+        setLastClickedId(id);
+        return;
+      }
+    }
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+    setLastClickedId(id);
+  };
+
+  const handleBulkAction = async (
+    action: 'delete' | 'activate' | 'archive' | 'feature' | 'unfeature'
+  ) => {
+    if (selectedIds.length === 0) return;
+    if (
+      action === 'delete' &&
+      !window.confirm(
+        `Delete or archive ${selectedIds.length} selected product(s)? Products with order history will be archived.`
+      )
+    ) {
+      return;
+    }
+
+    setBulkBusy(true);
+    try {
+      const res = await apiRequest<{ message?: string }>('/admin/products/bulk-action', {
+        method: 'POST',
+        body: JSON.stringify({ ids: selectedIds, action }),
+      });
+      notify(res.message ?? 'Bulk action completed');
+      if (action === 'delete') {
+        setSelectedIds([]);
+      }
+      await loadData();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Bulk action failed', 'error');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleImportCsv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!csvFile) {
+      notify('Please select a .csv file first', 'error');
+      return;
+    }
+    setImportingCsv(true);
+    setCsvResult(null);
+    try {
+      const body = new FormData();
+      body.append('file', csvFile);
+      const res = await apiRequest<{
+        importedCount: number;
+        createdCount: number;
+        updatedCount: number;
+        skippedCount: number;
+        errors: string[];
+      }>('/admin/products/import-csv', {
+        method: 'POST',
+        body,
+      });
+      setCsvResult(res);
+      notify(
+        `Imported ${res.importedCount} product(s) (${res.createdCount} created, ${res.updatedCount} updated)`
+      );
+      await loadData();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'CSV import failed', 'error');
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
   const adjustStock = async (p: Product, stock: number) => {
     try {
       await apiRequest(`/admin/products/${p.id}/stock`, {
@@ -360,19 +551,47 @@ export default function AdminProductsPage() {
           </p>
           <h1 className="font-serif text-4xl text-ink-900 mt-1">Products</h1>
         </div>
-        <button onClick={openCreate} className="btn-primary">
-          <Plus className="h-4 w-4" /> Add Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleExportCsv(false)}
+            disabled={products.length === 0}
+            className="btn-secondary"
+          >
+            <Download className="h-4 w-4" /> Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadSampleCsv}
+            className="btn-secondary"
+          >
+            <Download className="h-4 w-4" /> Sample CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCsvFile(null);
+              setCsvResult(null);
+              setCsvModalOpen(true);
+            }}
+            className="btn-secondary"
+          >
+            <FileSpreadsheet className="h-4 w-4" /> Import CSV
+          </button>
+          <button onClick={openCreate} className="btn-primary">
+            <Plus className="h-4 w-4" /> Add Product
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border border-ink-100 bg-white p-4">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-300" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-300" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, SKU, or brand..."
-            className="input-field pl-9"
+            className="input-field !pl-10"
           />
         </div>
         <select
@@ -389,10 +608,81 @@ export default function AdminProductsPage() {
         </select>
       </div>
 
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-brand-600 bg-brand-600 px-4 py-3 text-white">
+          <div className="flex items-center gap-3 text-xs">
+            <span className="font-bold uppercase tracking-wider">
+              {selectedIds.length} Selected
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="border border-white/30 px-2.5 py-1 text-[11px] uppercase tracking-wider text-white/90 hover:bg-white/10 transition"
+            >
+              Clear
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleExportCsv(true)}
+              className="border border-white/30 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-white/20 disabled:opacity-50 transition"
+            >
+              Export Selected
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkAction('activate')}
+              className="border border-white/30 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-white/20 disabled:opacity-50 transition"
+            >
+              Activate
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkAction('archive')}
+              className="border border-white/30 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-white/20 disabled:opacity-50 transition"
+            >
+              Archive
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkAction('feature')}
+              className="border border-white/30 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-white/20 disabled:opacity-50 transition"
+            >
+              Feature
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => handleBulkAction('delete')}
+              className="border border-rose-300/60 bg-rose-700 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-rose-800 disabled:opacity-50 transition"
+            >
+              {bulkBusy ? 'Processing...' : 'Delete Selected'}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="border border-ink-100 bg-white overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-ink-100 text-xs uppercase text-ink-300">
+              <th className="p-4 w-10">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  disabled={products.length === 0}
+                  aria-label="Select all products"
+                  className="h-4 w-4 accent-brand-600 cursor-pointer"
+                />
+              </th>
               <th className="p-4">Product</th>
               <th className="p-4">SKU</th>
               <th className="p-4">Category</th>
@@ -405,19 +695,34 @@ export default function AdminProductsPage() {
           <tbody className="divide-y divide-ink-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-ink-500">
+                <td colSpan={8} className="p-8 text-center text-ink-500">
                   Loading catalog...
                 </td>
               </tr>
             ) : products.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-ink-500">
+                <td colSpan={8} className="p-8 text-center text-ink-500">
                   No products found.
                 </td>
               </tr>
             ) : (
-              products.map((p) => (
-                <tr key={p.id} className="hover:bg-brand-50/40">
+              products.map((p) => {
+                const isSelected = selectedIds.includes(p.id);
+                return (
+                <tr
+                  key={p.id}
+                  className={isSelected ? 'bg-brand-50/70' : 'hover:bg-brand-50/40'}
+                >
+                  <td className="p-4 w-10">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => {}}
+                      onClick={(e) => toggleSelectOne(p.id, e.shiftKey)}
+                      aria-label={`Select ${p.name}`}
+                      className="h-4 w-4 accent-brand-600 cursor-pointer"
+                    />
+                  </td>
                   <td className="p-4">
                     <div className="flex items-center gap-3">
                       <img
@@ -501,11 +806,104 @@ export default function AdminProductsPage() {
                     </button>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
+
+      {/* CSV Bulk Import Modal */}
+      {csvModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white p-6 shadow-xl space-y-5">
+            <div className="flex items-center justify-between border-b border-ink-100 pb-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
+                  Bulk Upload
+                </p>
+                <h2 className="font-serif text-2xl text-ink-900">Import Products via CSV</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCsvModalOpen(false)}
+                className="text-ink-500 hover:text-ink-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="border border-ink-100 bg-brand-50/70 p-4 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-ink-900 uppercase tracking-wider">
+                  Supported CSV Columns
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDownloadSampleCsv}
+                  className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline"
+                >
+                  <Download className="h-3.5 w-3.5" /> Download Sample CSV
+                </button>
+              </div>
+              <p className="font-mono text-[11px] text-ink-700 break-words leading-relaxed">
+                name, sku, category, price, compareAtPrice, stock, brand, imageUrl, gallery,
+                description, isFeatured, isActive, variants
+              </p>
+              <p className="text-[11px] text-ink-500">
+                • Matching SKUs update existing products; new SKUs create new products (and
+                missing categories are auto-created).
+                <br />• Separate multiple gallery URLs or variants with <code className="font-mono">|</code> (e.g.{' '}
+                <code className="font-mono">Weight:250g:SKU-250:349:25</code>).
+              </p>
+            </div>
+
+            <form onSubmit={handleImportCsv} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-ink-700 mb-1.5">
+                  Select CSV File
+                </label>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
+                  className="block w-full border border-ink-100 bg-white p-2.5 text-xs text-ink-900 file:mr-3 file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-700"
+                />
+              </div>
+
+              {csvResult && (
+                <div className="border border-ink-100 bg-brand-50 p-3.5 text-xs space-y-1.5">
+                  <p className="font-semibold text-ink-900">
+                    Import Complete: {csvResult.createdCount} created, {csvResult.updatedCount}{' '}
+                    updated, {csvResult.skippedCount} skipped
+                  </p>
+                  {csvResult.errors.length > 0 && (
+                    <ul className="max-h-32 overflow-y-auto space-y-1 text-rose-700 text-[11px]">
+                      {csvResult.errors.map((err, i) => (
+                        <li key={i}>• {err}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-ink-100">
+                <button
+                  type="button"
+                  onClick={() => setCsvModalOpen(false)}
+                  className="btn-secondary"
+                >
+                  Close
+                </button>
+                <button type="submit" disabled={importingCsv || !csvFile} className="btn-primary">
+                  <Upload className="h-3.5 w-3.5" />
+                  {importingCsv ? 'Importing...' : 'Upload & Import'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Create/Edit Modal */}
       {modalOpen && (

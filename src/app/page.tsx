@@ -104,17 +104,15 @@ export default function HomePage() {
           {HERO_SLIDES.map((slide) => (
             <div
               key={slide.title}
-              className={`w-full shrink-0 ${
-                slide.dark ? 'bg-brand-600 text-white' : 'bg-brand-50 text-ink-900'
-              }`}
+              className={`w-full shrink-0 ${slide.dark ? 'bg-brand-600 text-white' : 'bg-brand-50 text-ink-900'
+                }`}
             >
               <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-1 md:grid-cols-12 items-center min-h-[380px] sm:min-h-[430px] py-10 gap-8">
                   <div className="md:col-span-7 space-y-5 md:pl-8">
                     <p
-                      className={`text-xs font-semibold uppercase tracking-[0.25em] ${
-                        slide.dark ? 'text-accent' : 'text-brand-600'
-                      }`}
+                      className={`text-xs font-semibold uppercase tracking-[0.25em] ${slide.dark ? 'text-accent' : 'text-brand-600'
+                        }`}
                     >
                       {slide.eyebrow}
                     </p>
@@ -122,30 +120,27 @@ export default function HomePage() {
                       {slide.title}
                     </h1>
                     <p
-                      className={`max-w-lg text-sm sm:text-base ${
-                        slide.dark ? 'text-brand-100' : 'text-ink-500'
-                      }`}
+                      className={`max-w-lg text-sm sm:text-base ${slide.dark ? 'text-brand-100' : 'text-ink-500'
+                        }`}
                     >
                       {slide.subtitle}
                     </p>
                     <div className="pt-2 flex flex-wrap items-center gap-3">
                       <Link
                         href={slide.ctaHref}
-                        className={`inline-block px-7 py-3 text-xs font-semibold uppercase tracking-widest transition ${
-                          slide.dark
+                        className={`inline-block px-7 py-3 text-xs font-semibold uppercase tracking-widest transition ${slide.dark
                             ? 'bg-white text-brand-600 hover:bg-brand-100'
                             : 'bg-brand-600 text-white hover:bg-brand-700'
-                        }`}
+                          }`}
                       >
                         {slide.ctaLabel}
                       </Link>
                       <Link
                         href="/shop"
-                        className={`inline-block border px-6 py-3 text-xs font-semibold uppercase tracking-widest transition ${
-                          slide.dark
+                        className={`inline-block border px-6 py-3 text-xs font-semibold uppercase tracking-widest transition ${slide.dark
                             ? 'border-white/50 text-white hover:bg-white/10'
                             : 'border-brand-600 text-brand-600 hover:bg-brand-100'
-                        }`}
+                          }`}
                       >
                         VIEW ALL
                       </Link>
@@ -195,9 +190,8 @@ export default function HomePage() {
               type="button"
               onClick={() => setSlideIdx(idx)}
               aria-label={`Slide ${idx + 1}`}
-              className={`h-1 transition-all ${
-                idx === slideIdx ? 'w-8 bg-accent' : 'w-4 bg-ink-300/60'
-              }`}
+              className={`h-1 transition-all ${idx === slideIdx ? 'w-8 bg-accent' : 'w-4 bg-ink-300/60'
+                }`}
             />
           ))}
         </div>
@@ -269,9 +263,9 @@ export default function HomePage() {
                     {cat._count?.products ?? 0} Styles
                   </p>
                 </div>
-                <span className="text-[11px] font-semibold uppercase tracking-widest text-accent">
+                {/* <span className="text-[11px] font-semibold uppercase tracking-widest text-accent">
                   Shop
-                </span>
+                </span> */}
               </div>
             </Link>
           ))}

@@ -2,9 +2,20 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiRequest, getStoredToken, setStoredToken } from '@/lib/api';
-import { CartItem, Product, ProductVariant, StoreSetting, User } from '@/types';
+import {
+  buildClientVariantKey,
+  getCartLineKey,
+  resolveDefaultVariantSelection,
+} from '@/lib/variants';
+import { CartItem, CartSelectedOption, Product, ProductVariant, StoreSetting, User } from '@/types';
 
 const GUEST_CART_KEY = 'veloce_guest_cart';
+
+export interface CartAddSelection {
+  selectedVariants?: ProductVariant[];
+  selectedOptions?: CartSelectedOption[];
+  imageUrl?: string | null;
+}
 
 interface ToastMessage {
   id: number;
@@ -25,13 +36,23 @@ interface StoreContextValue {
   register: (name: string, email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  addToCart: (product: Product, quantity?: number, variant?: ProductVariant | null) => Promise<void>;
+  addToCart: (
+    product: Product,
+    quantity?: number,
+    variant?: ProductVariant | null,
+    selection?: CartAddSelection
+  ) => Promise<void>;
   updateCartQuantity: (
     productId: number,
     quantity: number,
-    variantId?: number | null
+    variantId?: number | null,
+    variantKey?: string | null
   ) => Promise<void>;
-  removeFromCart: (productId: number, variantId?: number | null) => Promise<void>;
+  removeFromCart: (
+    productId: number,
+    variantId?: number | null,
+    variantKey?: string | null
+  ) => Promise<void>;
   clearCart: () => Promise<void>;
   toggleWishlist: (productId: number) => Promise<void>;
   refreshSettings: () => Promise<void>;
@@ -51,8 +72,16 @@ const defaultSettings: StoreSetting = {
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
-function isSameCartLine(item: CartItem, productId: number, variantId?: number | null) {
-  return item.productId === productId && (item.variantId ?? null) === (variantId ?? null);
+function isSameCartLine(
+  item: CartItem,
+  productId: number,
+  variantId?: number | null,
+  variantKey?: string | null
+) {
+  if (item.productId !== productId) return false;
+  const itemKey = getCartLineKey(item);
+  const targetKey = buildClientVariantKey(variantId, undefined, undefined, variantKey);
+  return itemKey === targetKey;
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -106,6 +135,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             items: guestItems.map((i) => ({
               productId: i.productId,
               variantId: i.variantId ?? null,
+              variantKey: i.variantKey ?? getCartLineKey(i),
+              selectedOptions: i.selectedOptions ?? undefined,
               quantity: i.quantity,
             })),
           }),
@@ -197,16 +228,71 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const addToCart = async (
     product: Product,
     quantity = 1,
-    variant?: ProductVariant | null
+    variant?: ProductVariant | null,
+    selection?: CartAddSelection
   ) => {
     const activeVariants = (product.variants ?? []).filter((v) => v.isActive);
-    const chosenVariant = variant ?? (activeVariants.length > 0 ? activeVariants[0] : null);
-    const availableStock = chosenVariant ? chosenVariant.stock : product.stock;
+    const defaultSel =
+      !variant && !selection ? resolveDefaultVariantSelection(product) : null;
+
+    const chosenVariant =
+      variant ??
+      defaultSel?.primaryVariant ??
+      (activeVariants.length > 0 ? activeVariants[0] : null);
+
+    const selectedVariants =
+      selection?.selectedVariants && selection.selectedVariants.length > 0
+        ? selection.selectedVariants
+        : defaultSel?.selectedVariants && defaultSel.selectedVariants.length > 0
+        ? defaultSel.selectedVariants
+        : chosenVariant
+        ? [chosenVariant]
+        : [];
+
+    const selectedOptions: CartSelectedOption[] =
+      selection?.selectedOptions && selection.selectedOptions.length > 0
+        ? selection.selectedOptions
+        : defaultSel?.selectedOptions && defaultSel.selectedOptions.length > 0
+        ? defaultSel.selectedOptions
+        : chosenVariant
+        ? chosenVariant.attributes && Object.keys(chosenVariant.attributes).length > 0
+          ? Object.entries(chosenVariant.attributes).map(([key, value]) => ({
+              key,
+              value: String(value),
+              variantId: chosenVariant.id,
+            }))
+          : [{ key: 'Option', value: chosenVariant.name, variantId: chosenVariant.id }]
+        : [];
+
+    const variantIds = Array.from(
+      new Set(
+        [
+          ...(chosenVariant ? [chosenVariant.id] : []),
+          ...selectedVariants.map((v) => v.id),
+          ...selectedOptions
+            .map((o) => o.variantId)
+            .filter((id): id is number => Boolean(id && id > 0)),
+        ].filter((id) => id > 0)
+      )
+    );
+
+    const variantKey = buildClientVariantKey(chosenVariant?.id, selectedOptions, variantIds);
+    const availableStock =
+      selectedVariants.length > 0
+        ? Math.min(...selectedVariants.map((v) => v.stock))
+        : chosenVariant
+        ? chosenVariant.stock
+        : product.stock;
 
     if (availableStock < 1) {
       notify('This option is currently out of stock', 'error');
       return;
     }
+
+    const optionLabel =
+      selectedOptions.length > 0
+        ? selectedOptions.map((o) => `${o.key}: ${o.value}`).join(', ')
+        : chosenVariant?.name ?? '';
 
     if (user) {
       const data = await apiRequest<{ items: CartItem[] }>('/cart', {
@@ -214,36 +300,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({
           productId: product.id,
           variantId: chosenVariant?.id ?? null,
+          variantIds: variantIds.length > 0 ? variantIds : undefined,
+          selectedOptions: selectedOptions.length > 0 ? selectedOptions : undefined,
+          variantKey,
           quantity,
         }),
       });
       setCart(data.items);
       notify(
-        chosenVariant
-          ? `Added ${product.name} (${chosenVariant.name}) to bag`
+        optionLabel
+          ? `Added ${product.name} (${optionLabel}) to bag`
           : `Added ${product.name} to bag`
       );
       return;
     }
+
+    const resolvedImg =
+      selection?.imageUrl ||
+      chosenVariant?.imageUrl ||
+      selectedVariants.find((v) => Boolean(v.imageUrl))?.imageUrl ||
+      defaultSel?.imageUrl ||
+      product.imageUrl;
 
     const lineProduct: Product = chosenVariant
       ? {
           ...product,
           price: chosenVariant.price,
           compareAtPrice: chosenVariant.compareAtPrice ?? null,
-          stock: chosenVariant.stock,
-          imageUrl: chosenVariant.imageUrl || product.imageUrl,
+          stock: availableStock,
+          imageUrl: resolvedImg,
         }
       : product;
 
     setCart((prev) => {
-      const existing = prev.find((i) => isSameCartLine(i, product.id, chosenVariant?.id));
+      const existing = prev.find((i) =>
+        isSameCartLine(i, product.id, chosenVariant?.id, variantKey)
+      );
       const next = existing
         ? prev.map((i) =>
-            isSameCartLine(i, product.id, chosenVariant?.id)
+            isSameCartLine(i, product.id, chosenVariant?.id, variantKey)
               ? {
                   ...i,
                   quantity: Math.min(i.quantity + quantity, availableStock),
+                  selectedOptions,
+                  variantKey,
                   product: lineProduct,
                 }
               : i
@@ -253,6 +353,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             {
               productId: product.id,
               variantId: chosenVariant?.id ?? null,
+              variantKey,
+              selectedOptions,
               variant: chosenVariant ?? null,
               quantity: Math.min(quantity, availableStock),
               product: lineProduct,
@@ -262,8 +364,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
     notify(
-      chosenVariant
-        ? `Added ${product.name} (${chosenVariant.name}) to bag`
+      optionLabel
+        ? `Added ${product.name} (${optionLabel}) to bag`
         : `Added ${product.name} to bag`
     );
   };
@@ -271,12 +373,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const updateCartQuantity = async (
     productId: number,
     quantity: number,
-    variantId?: number | null
+    variantId?: number | null,
+    variantKey?: string | null
   ) => {
+    const resolvedKey = buildClientVariantKey(variantId, undefined, undefined, variantKey);
     if (user) {
       const data = await apiRequest<{ items: CartItem[] }>(`/cart/${productId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ quantity, variantId: variantId ?? null }),
+        body: JSON.stringify({
+          quantity,
+          variantId: variantId ?? null,
+          variantKey: resolvedKey,
+        }),
       });
       setCart(data.items);
       return;
@@ -285,9 +393,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart((prev) => {
       const next =
         quantity <= 0
-          ? prev.filter((i) => !isSameCartLine(i, productId, variantId))
+          ? prev.filter((i) => !isSameCartLine(i, productId, variantId, resolvedKey))
           : prev.map((i) =>
-              isSameCartLine(i, productId, variantId)
+              isSameCartLine(i, productId, variantId, resolvedKey)
                 ? { ...i, quantity: Math.min(quantity, Math.max(1, i.product.stock)) }
                 : i
             );
@@ -296,9 +404,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const removeFromCart = async (productId: number, variantId?: number | null) => {
+  const removeFromCart = async (
+    productId: number,
+    variantId?: number | null,
+    variantKey?: string | null
+  ) => {
+    const resolvedKey = buildClientVariantKey(variantId, undefined, undefined, variantKey);
     if (user) {
-      const qs = variantId ? `?variantId=${variantId}` : '';
+      const params = new URLSearchParams();
+      if (variantId) params.set('variantId', String(variantId));
+      if (resolvedKey && resolvedKey !== 'default') params.set('variantKey', resolvedKey);
+      const qs = params.toString() ? `?${params.toString()}` : '';
       const data = await apiRequest<{ items: CartItem[] }>(`/cart/${productId}${qs}`, {
         method: 'DELETE',
       });
@@ -308,7 +424,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     setCart((prev) => {
-      const next = prev.filter((i) => !isSameCartLine(i, productId, variantId));
+      const next = prev.filter((i) => !isSameCartLine(i, productId, variantId, resolvedKey));
       writeGuestCart(next);
       return next;
     });

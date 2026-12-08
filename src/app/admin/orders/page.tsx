@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, Search, X } from 'lucide-react';
+import { Download, Eye, Search, X } from 'lucide-react';
 import { apiRequest, resolveImageUrl } from '@/lib/api';
 import { formatDate, formatMoney, orderStatusStyle, paymentStatusStyle } from '@/lib/format';
+import { downloadOrderInvoicePdf } from '@/lib/invoice';
 import { Order, OrderStatus, PaymentStatus } from '@/types';
 import { useStore } from '@/context/StoreContext';
 
@@ -173,10 +174,20 @@ export default function AdminOrdersPage() {
                   <td className="p-4 text-right font-semibold text-ink-900">
                     {formatMoney(order.total, settings.currencySymbol)}
                   </td>
-                  <td className="p-4 text-right">
+                  <td className="p-4 text-right space-x-1 whitespace-nowrap">
+                    <button
+                      onClick={() => downloadOrderInvoicePdf(order, settings)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-500 hover:bg-brand-50 hover:text-ink-900"
+                      title="Download Invoice"
+                      aria-label="Download Invoice"
+                    >
+                      <Download className="h-4 w-4" />
+                    </button>
                     <button
                       onClick={() => setSelectedOrder(order)}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-500 hover:bg-brand-50 hover:text-ink-900"
+                      title="Inspect Order"
+                      aria-label="Inspect Order"
                     >
                       <Eye className="h-4 w-4" />
                     </button>
@@ -191,16 +202,30 @@ export default function AdminOrdersPage() {
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto">
           <div className="w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-xl space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-ink-100 pb-4">
+            <div className="flex items-center justify-between border-b border-ink-100 pb-4 gap-3">
               <div>
                 <p className="font-mono text-xs font-semibold text-brand-700">
                   {selectedOrder.orderNumber}
                 </p>
                 <h2 className="font-serif text-2xl text-ink-900">Order Details</h2>
               </div>
-              <button onClick={() => setSelectedOrder(null)} className="text-ink-500">
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadOrderInvoicePdf(selectedOrder, settings)}
+                  className="btn-primary py-2 px-3.5 text-xs"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Generate Invoice
+                </button>
+                <button
+                  onClick={() => setSelectedOrder(null)}
+                  className="p-1.5 text-ink-500 hover:text-ink-900"
+                  aria-label="Close"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

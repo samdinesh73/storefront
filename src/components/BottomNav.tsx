@@ -8,7 +8,13 @@ import { Home, List, User } from 'lucide-react';
 export function BottomNav() {
   const pathname = usePathname();
 
-  if (pathname.startsWith('/admin')) return null;
+  if (
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/cart') ||
+    pathname.startsWith('/checkout')
+  ) {
+    return null;
+  }
 
   const isHome = pathname === '/';
   const isCategories = pathname.startsWith('/categories') || pathname.startsWith('/shop');

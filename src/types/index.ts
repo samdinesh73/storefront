@@ -52,6 +52,7 @@ export interface Review {
   id: number;
   rating: number;
   comment?: string | null;
+  images?: string[] | null;
   createdAt: string;
   user: { id: number; name: string };
 }
@@ -79,10 +80,18 @@ export interface Product {
   createdAt?: string;
 }
 
+export interface CartSelectedOption {
+  key: string;
+  value: string;
+  variantId?: number | null;
+}
+
 export interface CartItem {
   id?: number;
   productId: number;
   variantId?: number | null;
+  variantKey?: string;
+  selectedOptions?: CartSelectedOption[] | null;
   variant?: ProductVariant | null;
   quantity: number;
   product: Product;
