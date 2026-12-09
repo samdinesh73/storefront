@@ -74,9 +74,8 @@ export function ProductCard({ product }: { product: Product }) {
                 key={`${url}-${idx}`}
                 src={resolveImageUrl(url)}
                 alt={`${product.name} ${idx + 1}`}
-                className={`h-full w-full shrink-0 object-cover transition-transform duration-700 ease-out ${
-                  images.length === 1 ? 'group-hover:scale-[1.05]' : ''
-                }`}
+                className={`h-full w-full shrink-0 object-cover transition-transform duration-700 ease-out ${images.length === 1 ? 'group-hover:scale-[1.05]' : ''
+                  }`}
               />
             ))}
           </div>
@@ -102,11 +101,10 @@ export function ProductCard({ product }: { product: Product }) {
             e.preventDefault();
             toggleWishlist(product.id);
           }}
-          className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center border bg-white/90 backdrop-blur-sm transition-all duration-200 ${
-            isSaved
+          className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center border bg-white/90 backdrop-blur-sm transition-all duration-200 ${isSaved
               ? 'border-brand-600 text-brand-600 opacity-100'
               : 'border-ink-100 text-ink-500 opacity-85 group-hover:opacity-100 hover:border-brand-600 hover:text-brand-600'
-          }`}
+            }`}
           aria-label="Toggle wishlist"
         >
           <Heart className={`h-3.5 w-3.5 transition-transform duration-200 ${isSaved ? 'fill-current scale-110' : ''}`} />
@@ -124,9 +122,8 @@ export function ProductCard({ product }: { product: Product }) {
                   setAutoIdx(idx);
                 }}
                 aria-label={`View image ${idx + 1}`}
-                className={`h-1 transition-all duration-300 ${
-                  idx === activeIdx ? 'w-5 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
-                }`}
+                className={`h-1 transition-all duration-300 ${idx === activeIdx ? 'w-5 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
+                  }`}
               />
             ))}
           </div>
@@ -177,9 +174,9 @@ export function ProductCard({ product }: { product: Product }) {
                 <span className="text-[11px] text-ink-300 line-through">
                   {formatMoney(product.compareAtPrice!, settings.currencySymbol)}
                 </span>
-                <span className="text-[11px] font-semibold text-accent-dark">
+                {/* <span className="text-[11px] font-semibold text-accent-dark">
                   ({discountPct}% off)
-                </span>
+                </span> */}
               </>
             )}
           </div>
